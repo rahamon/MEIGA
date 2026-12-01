@@ -53,7 +53,7 @@ def parse_tsx(tsx_file):
                     tiles[tile_id] = value
     return tiles, png_file
 
-def extract_blocks_from_png(png_file, tile_ids, palette):
+def extract_blocks_from_png_OLD2026(png_file, tile_ids, palette):
     img = Image.open(png_file).convert("RGB")
     pixels = np.array(img)
     height, width, _ = pixels.shape
@@ -102,6 +102,70 @@ def extract_blocks_from_png(png_file, tile_ids, palette):
 
         blocks.append((tid, rows, attribute))
     return blocks
+
+def extract_blocks_from_png(png_file, tile_ids, palette):
+    img = Image.open(png_file).convert("RGB")
+    pixels = np.array(img)
+    height, width, _ = pixels.shape
+    tile_w, tile_h = 8, 8
+    tiles_per_row = width // tile_w
+
+    # 1. Obtener el color de papel global desde el primer píxel del primer bloque
+    sorted_tids = sorted(tile_ids)
+    first_tid = sorted_tids[0] if sorted_tids else 0
+    first_x0 = (first_tid % tiles_per_row) * tile_w
+    first_y0 = (first_tid // tiles_per_row) * tile_h
+    global_paper_rgb = tuple(img.getpixel((first_x0, first_y0)))
+    global_paper_index = find_nearest_color(global_paper_rgb, palette)
+
+    blocks = []
+    for tid in sorted_tids:
+        x0 = (tid % tiles_per_row) * tile_w
+        y0 = (tid // tiles_per_row) * tile_h
+
+        color_count = {}
+        for y in range(tile_h):
+            for x in range(tile_w):
+                color = tuple(img.getpixel((x0 + x, y0 + y)))
+                index = find_nearest_color(color, palette)
+                color_count[index] = color_count.get(index, 0) + 1
+
+        # 2. Si el bloque solo tiene un color: ese color es PAPER y la tinta es 7 (blanco)
+        if len(color_count) == 1:
+            paper_index = next(iter(color_count))
+            ink_index = 15 if paper_index >= 8 else 7
+        else:
+            # Si hay varios colores: usar papel global si existe en el bloque; si no, el primer píxel del bloque
+            if global_paper_index in color_count:
+                paper_index = global_paper_index
+            else:
+                local_paper_rgb = tuple(img.getpixel((x0, y0)))
+                paper_index = find_nearest_color(local_paper_rgb, palette)
+
+            non_paper_colors = {k: v for k, v in color_count.items() if k != paper_index}
+            if non_paper_colors:
+                ink_index = max(non_paper_colors, key=non_paper_colors.get)
+            else:
+                ink_index = 15 if paper_index >= 8 else 7
+
+        rows = []
+        for y in range(tile_h):
+            row_val = 0
+            for x in range(tile_w):
+                color = tuple(img.getpixel((x0 + x, y0 + y)))
+                index = find_nearest_color(color, palette)
+                if index != paper_index:
+                    row_val |= (1 << (7 - x))
+            rows.append(row_val)
+
+        bright = 64 if ink_index >= 8 or paper_index >= 8 else 0
+        ink = ink_index % 8
+        paper = paper_index % 8
+        attribute = (paper << 3) | ink | bright
+
+        blocks.append((tid, rows, attribute))
+    return blocks
+
 
 def generate_agd(agd_file, blocks, block_types):
     with open(agd_file, "w") as f:
