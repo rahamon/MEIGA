@@ -739,6 +739,12 @@ cspr2  ld b,3              ; default rows to write.
        jr nz,cspr0         ; yes, loop counter is good.
        dec b               ; one fewer rows to write.
 cspr0  ld a,(hl)           ; get property.
+	IF INFRONT = 1
+		cp 1				; es PLATFM block?
+		jr nz,cspr8			; no, sigue checking
+		xor a				; tratalo como empty space
+cspr8
+	ENDIF
        and a               ; is it empty space?
        jr nz,cspr6         ; yes, don't paint it.
        exx                 ; switch to attributes.
@@ -1356,6 +1362,11 @@ mloop
 	; XOR routines
 		; A Impresion desprites impares
 			call vsync
+			IF SCROLL = 1
+				ld a,(echo)
+				and a
+				call nz,sroom			; 2. Pinta el fondo desplazado pegado al haz
+			ENDIF
 			ld ix,sprtab        ; address of sprite table, even sprites.
 			call dspr           ; display even sprites.
 		; B Impresion desprites pares	 
@@ -1368,6 +1379,11 @@ mloop
 		and a
 		jr nz,sistmask
 		call vsync
+		IF SCROLL = 1
+			ld a,(echo)
+			and a
+			call nz,sroom			; 2. Pinta el fondo desplazado pegado al haz
+		ENDIF
 	; A Impresion desprites impares
 		ld ix,sprtab        ; address of sprite table, even sprites.
 		call dspr           ; display even sprites.
@@ -1377,23 +1393,33 @@ mloop
 		call dspr           ; display odd sprites.
 		jr endsistmask
 sistmask
-		call vsync			; vsync3f si ULABuffer
+		;call joykey
+		call vsync
+		IF SCROLL = 1
+			ld a,(echo)
+			and a
+			call nz,sroom			; 2. Pinta el fondo desplazado pegado al haz
+		ENDIF
 		call SHOW_Sprites
 		; aqui debería volver a RAMdeJuego desde ULABuffer
 		IF ULABUFFER = 1
 			; Conmuta Screen Buffer debería estar despues de evnt11 despues de In Front Plugin
 			IF SCROLL = 0
-				call FlipBufferSafe
+				;call FlipBufferSafe
+				call FlipBufferSafe_ByThirds
+				;call FlipBufferLowerTwoThirds
+				;call FlipBufferSafe_primer_tercio
 			ENDIF
 		ENDIF
-		call vsync			; vsync3f si ULABuffer
+		;call vsync			; vsync3f si ULABuffer
 endsistmask
 	ENDIF
 	
 	IF ULABUFFER = 1
 		; Conmuta Screen Buffer debería estar despues de evnt11 despues de In Front Plugin
 			IF SCROLL = 0
-				call FlipBufferSafe
+				;call FlipBufferSafe
+				call FlipBufferSafe_ByThirds
 			ENDIF
 			;call FlipBufferSafe_ByThirds
 	ENDIF
@@ -1422,11 +1448,13 @@ evlp1  call evnt10         ; called once per main loop.
 		IF SCROLL = 1
 			; movimiento de fondo automatico
 			; resetea desplazamiento con el fondo
-				call EchoReset
+				;call EchoReset
 			; play fondo
-				call Play_one_step
+				;call Play_one_step
 			IF ULABUFFER = 1
-				call FlipBufferSafe
+				;call FlipBufferSafe
+				;call FlipBufferLowerTwoThirds
+				call FlipBufferSafe_ByThirds
 			ENDIF
 		ENDIF
 
@@ -1454,6 +1482,7 @@ bsortx
 		ENDIF
 
 	ENDIF
+	
        ld a,(nexlev)       ; finished level flag.
        and a               ; has it been set?
        jp nz,newlev        ; yes, go to next level.
@@ -4051,7 +4080,7 @@ user
 
 user1
 	IF SCROLL = 1
-		include "scroll_2024.asm"
+		include "scroll_2026.asm"
 	ENDIF
 
 ;user0				
