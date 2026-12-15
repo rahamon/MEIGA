@@ -103,18 +103,17 @@
 
 		rem Recorrer archivos y borrarlos
 		for %%F in (%FILES%) do (
-			if exist "%%F" (
-				del "%%F"
-			) else (
-				echo Archivo no encontrado: %%F
-			)
+			if exist "%%F" del "%%F"
 		)
+
 
 :EjecutaTestAGD
 	:: Test
 		if exist Resultado.txt del Resultado.txt
+		if exist "%project_dir%\log.txt" del "%project_dir%\log.txt"
 		
-		call :TestMEIGA "%juego%" 2> "%project_dir%\log.txt"
+		rem call :TestMEIGA "%juego%" 2> "%project_dir%\log.txt"
+		call :TestMEIGA "%juego%"
 		rem call TestAGD > "%project_dir%\log.txt" 2>&1
 		rem start "COMPILADOR ZX" cmd /c TestAGD.bat GAME 2> "%project_dir%\log.txt"
 		
@@ -136,8 +135,8 @@
 	:: reset configuracion
 		endlocal
 
-	GOTO:EOF
 	EXIT
+	GOTO:EOF
 
 :Montaje
 	echo Uniendo archivos en orden...
@@ -161,6 +160,11 @@
 	
 :LoadMod
 	:: desde meiga
+		if "%meiga_dir%"=="" (
+			echo ERROR CRITICO: La variable meiga_dir no esta definida.
+			pause
+			exit /b 1
+		)
 		cd /d "%meiga_dir%"
 		
 	:: Mueve estos archivos
@@ -240,7 +244,8 @@
 				call :Copiador
 			
 			REM Build deleteme
-			Build "%juego%"
+			rem Build "%juego%"
+			call Build "%juego%" 2>> "%project_dir%\log.txt"
 
 			cd /d "%meiga_dir%"
 			
