@@ -114,6 +114,62 @@ CopyScreen5ToShadow
 		ei
         ret
 
+CopyScreen5ToShadow_fast
+		di
+        push af
+        push bc
+        push de
+        push hl
+
+        ; 1. Paginar RAM7 en $C000 (sin DI: ISR preserva 7FFD)
+        ld a,(SYS_7FFD)
+        and %11111000
+        or  %00000111
+        call Set7FFD
+
+        ; 2. Copia desdoblada: 432 bloques x 16 bytes = 6912 bytes
+        ld hl,SCREEN_5          ; $4000
+        ld de,SCREEN_7          ; $C000
+        ld bc,SCR_SIZE          ; 6912 bytes (432 * 16)
+
+		; Versión para últimos 2 tercios (4608 bytes)
+		; 4096 píxeles + 512 atributos = 4608 bytes
+		; comenta 2. Copia desdoblada y descomenta esta
+		;ld hl,$4800
+		;ld de,$C800
+		;ld bc,$1200
+
+cs5_loop:
+        ldi                     ; 1
+        ldi                     ; 2
+        ldi                     ; 3
+        ldi                     ; 4
+        ldi                     ; 5
+        ldi                     ; 6
+        ldi                     ; 7
+        ldi                     ; 8
+        ldi                     ; 9
+        ldi                     ; 10
+        ldi                     ; 11
+        ldi                     ; 12
+        ldi                     ; 13
+        ldi                     ; 14
+        ldi                     ; 15
+        ldi                     ; 16
+        jp pe,cs5_loop          ; Repite mientras BC != 0 (P/V = 1)
+
+        ; 3. Restaurar banco 0 en $C000
+        ld a,(SYS_7FFD)
+        and %11111000
+        call Set7FFD
+
+        pop hl
+        pop de
+        pop bc
+        pop af
+		ei
+        ret
+
 
 ; ------------------------------------------------------------
 ; Inicializar buffers
@@ -176,7 +232,10 @@ to7		call ShowNormal
 ; Al salir deja banco 0 en $C000
 ; ------------------------------------------------------------
 
-CopyScreen5ToShadow_Third1:
+FlipBufferSafe_primer_tercio
+		call ShowNormal                 ; Muestra RAM5 (con todo ya pintado)
+
+CopyScreen5ToShadow_Third1
         di
         push af
         push bc
@@ -216,7 +275,7 @@ CopyScreen5ToShadow_Third1:
 ; Atributos: $5900-$59FF  -> $D900-$D9FF
 ; ------------------------------------------------------------
 
-CopyScreen5ToShadow_Third2:
+CopyScreen5ToShadow_Third2
         di
         push af
         push bc
@@ -256,7 +315,7 @@ CopyScreen5ToShadow_Third2:
 ; Atributos: $5A00-$5AFF  -> $DA00-$DAFF
 ; ------------------------------------------------------------
 
-CopyScreen5ToShadow_Third3:
+CopyScreen5ToShadow_Third3
         di
         push af
         push bc
@@ -320,4 +379,71 @@ third2:
         call ShowShadow
         ret
 		
-		
+; ------------------------------------------------------------
+; Copiar SOLO los dos tercios inferiores RAM5 -> RAM7
+; Bitmap:    $4800-$57FF -> $C800-$D7FF (4096 bytes)
+; Atributos: $5900-$5AFF -> $D900-$DAFF (512 bytes)
+; Al salir deja banco 0 en $C000
+; ------------------------------------------------------------
+
+FlipBufferLowerTwoThirds
+        call ShowNormal                 ; Muestra RAM5 (con todo ya pintado)
+        ; Cae directo a CopyLowerTwoThirdsToShadow
+
+CopyLowerTwoThirdsToShadow
+		di
+        push af
+        push bc
+        push de
+        push hl
+
+        ; 1. Paginar RAM7 en $C000 (sin DI: ISR preserva 7FFD)
+        ld a,(SYS_7FFD)
+        and %11111000
+        or  %00000111
+        call Set7FFD
+
+        ; 2. Bloque A: Píxeles de tercios 2 y 3 ($4800-$57FF -> 4096 bytes)
+        ld hl,$4800
+        ld de,$C800
+        ld bc,$1000                     ; 256 iteraciones x 16 bytes
+        call copy_fast16
+
+        ; 3. Bloque B: Atributos de tercios 2 y 3 ($5900-$5AFF -> 512 bytes)
+        ld hl,$5900
+        ld de,$D900
+        ld bc,$0200                     ; 32 iteraciones x 16 bytes
+        call copy_fast16
+
+        ; 4. Restaurar banco 0 en $C000
+        ld a,(SYS_7FFD)
+        and %11111000
+        call Set7FFD
+
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+; --- Subrutina de copia rápida (BC debe ser múltiplo de 16) ---
+copy_fast16
+        ldi                             ; 1
+        ldi                             ; 2
+        ldi                             ; 3
+        ldi                             ; 4
+        ldi                             ; 5
+        ldi                             ; 6
+        ldi                             ; 7
+        ldi                             ; 8
+        ldi                             ; 9
+        ldi                             ; 10
+        ldi                             ; 11
+        ldi                             ; 12
+        ldi                             ; 13
+        ldi                             ; 14
+        ldi                             ; 15
+        ldi                             ; 16
+        jp pe,copy_fast16
+		ei
+        ret

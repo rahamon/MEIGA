@@ -42,7 +42,8 @@ bsort0 push bc             ; store loop counter for now
        jr nz,A_collides     ; si A colisiona, tratamos contra B
 
 ; ---- A NO colisiona ----
-       ld a,(ix+17)           ; X_A
+       ;ld a,(ix+17)           ; X_A
+       ld a,(ix+8)				;MEIGA2026
        ld h,a
        push ix
        ld de,TABSIZ
@@ -51,7 +52,8 @@ bsort0 push bc             ; store loop counter for now
 	   and a
        jr nz,A_no_B_yes     ; B colisiona -> no swap
        ; Ambos NO colisionan -> comparar X (ascendente)
-       ld   a,(ix+17)           ; X_B
+       ;ld   a,(ix+17)           ; X_B
+	   ld a,(ix+8)				;MEIGA2026
        cp   h                  ; ¿X_B < X_A?
        pop  ix
        jr   c,bsort1          ; sí -> swap

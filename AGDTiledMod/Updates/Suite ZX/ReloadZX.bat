@@ -77,17 +77,12 @@ rem standard packaging en Dominio AGD
 		rem mueve realase
 			move %1.txt ..\Realase\%1.txt.asm
 			move %1_map.asm ..\Realase\%1_map_standard.asm
-			copy test.tap ..\speccy
+			if exist test.tap copy test.tap ..\Realase\%gamename%.tap
 		rem limpieza en sjasmplus
 			if exist *.asm del *.asm
 			if exist test.tap del test.tap
-		rem Start emulator
-			cd ..\speccy
-			speccy test.tap
-		rem guarda cinta en Realase
-			if exist test.tap copy Test.tap ..\Realase\%gamename%.tap
-		rem limpieza en speccy
-			if exist test.tap del test.tap
+		rem Start emulator por defecto del sistema
+			if exist "..\Realase\%gamename%.tap" start "" "..\Realase\%gamename%.tap"
 		rem limpieza en Meiga
 			if exist "..\..\user.asm" del "..\..\user.asm"
 			goto fin
@@ -737,13 +732,11 @@ rem montaje
 rem save realase
 	copy %gamename%*.tap ..\Realase\		>nul
 
-rem Start emulator
+rem Start emulator por defecto del sistema
 	if %modsnd% LEQ 1 (
-		start "GoGo" "..\speccy\speccy" "..\Realase\%gamename%.tap"
-		rem ..\speccy\speccy ..\Realase\%gamename%.tap
+		if exist "..\Realase\%gamename%.tap" start "GoGo" "..\Realase\%gamename%.tap"
 	) else (
-		start "GoGo" "..\speccy\speccy.exe" -128 "..\Realase\%gamename%128.tap"
-		rem ..\speccy\speccy -128 ..\Realase\%gamename%128.tap
+		if exist "..\Realase\%gamename%128.tap" start "GoGo" "..\Realase\%gamename%128.tap"
 	)
 	timeout /t 2 >nul
 	

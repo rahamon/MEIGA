@@ -15,106 +15,40 @@ setlocal enabledelayedexpansion
 	:: Verificar si Tiled disponible
 		where tiled.exe >nul 2>nul
 		if %errorlevel% neq 0 (
-			if exist "C:\Program Files\Tiled\tiled.exe" (
-			    	set "TILED=C:\Program Files\Tiled\tiled.exe"
-			) else (
-    				set /p TILED="Introduce la ruta completa de tiled.exe: "
-					if not exist "%TILED%" (
-					echo Tiled no encontrado o no en el PATH. Abortando...
-					echo Procede a instalarlo en tu sistema
-					echo Disponible en https://www.mapeditor.org/
-					exit /b 1
-				)
-			)
-		)		
-		
-	:: Verificar si Python disponible
-	echo Verificando si Python es instalado...
-		Python --version >nul 2>nul
-		if %errorlevel% equ 0 (
-			Python --version
-			echo Python está instalado correctamente.
-			GOTO :TestPillow
-		)
-		
-		where python >nul 2>nul
-		if %errorlevel% neq 0 (
-			echo Python no encontrado o no en el PATH. Abortando...
-			echo Procede a instalarlo en tu sistema
-			echo Disponible en https://apps.microsoft.com/
+			echo Tiled no instalado o no en el PATH. Abortando...
 			exit /b 1
 		)
-		for /f "delims=" %%P in ('where python 2^>nul') do (
-    			echo %%P | find /I "\WindowsApps\" >nul
-    			if not errorlevel 1 (
-        			echo Se ha detectado el alias de Python del Microsoft Store.
-					echo Python no instalado.
-					echo Se abre Python Manager o Microsoft Store para instalar Python.
-					REM echo Disponible en https://apps.microsoft.com/
-					REM pause
-					"%%P"
-        			exit /b 1
-    			)
+
+	:: Verificar si Python disponible
+		where python >nul 2>nul
+		if %errorlevel% neq 0 (
+			echo Python no instalado o no en el PATH. Abortando...
+			exit /b 1
 		)
 
-:TestPillow
-	echo Verificando si Pillow es instalado...
+	echo Verificando Pillow instalado...
 		python -c "import PIL" >nul 2>nul
 		if %errorlevel% neq 0 (
 			echo Pillow no encontrado. Instalando Pillow...
-			python -m pip install pillow >nul 2>nul
-			if %errorlevel% neq 0 (
-        			echo No se pudo Instalar Pillow.
-        			echo Es posible que Python no este instalado correctamente
-			        echo o que Windows este usando el alias del Microsoft Store.
-					echo Python no encontrado o no en el PATH. Abortando...
-					echo Procede a instalarlo en tu sistema
-					echo Disponible en https://apps.microsoft.com/
-					exit /b 1
-			)
-			echo Pillow instalado correctamente.
+			python -m pip install pillow
 		) else (
 			echo Pillow ya instalado.
 		)
 
-	echo Verificando si numpy es instalado...
+	echo Verificando numpy instalado...
 		python -c "import numpy" >nul 2>nul
 		if %errorlevel% neq 0 (
 			echo numpy no encontrado. Instalando numpy...
-			python -m pip install numpy >nul
+			python -m pip install numpy
 		) else (
 			echo numpy ya instalado.
 		)
-		
-:: Check Core.
-:: MEIGA usa el Compilador de MPAGD 10.7 es necesario isntalar previamente
-	echo MEIGA usa el Compilador de MPAGD 10.7 es necesario isntalarlo previamente
-	echo Disponible en https://jonathan-cauldwell.itch.io/multi-platform-arcade-game-designer
-	if not exist "..\Suite ZX\AGD\CompilerZX.exe" (
-		:: Load form
-			rem python seleccionar_archivo.py compiler
-		:: Load Automático
-			python encuentra_CompilerZX.py
-			if errorlevel 1 (
-				echo No se pudo localizar el Compilador de MPAGD
-				exit /b 1
-			)
-		:: Instala Core
-			call Compiler
-			xcopy "!compiler_exe!" "..\Suite ZX\AGD\" /Y
-			rem xcopy "!compiler_dir!\*.asm" "..\Suite ZX\AGD\" /Y
-		:: Istala Suite
-			xcopy "Updates\Suite ZX" "..\Suite ZX" /E /I /Y >nul
-			xcopy "Updates\UserRoutines" "..\UserRoutines" /E /I /Y >nul
-	)
+
 	echo Comprobaciones completadas.
 
 :: Carpeta superior
 	set "current=%CD%"
 	for %%I in ("%current%\..") do set "parent=%%~fI"
-	REM echo current: %current%
-	REM echo parent: %parent%
-	REM pause
 	
 :: Copia Comandos
 	if exist ExtractAGD.bat copy ExtractAGD.bat ..\ExtractAGD.bat >nul
@@ -178,21 +112,25 @@ setlocal enabledelayedexpansion
 
 	call :CrearLink
 
-:: MEIGA TEST CINTA
-	:: Ruta completa al acceso directo
-		REM set "shortcut=%parent%\TEST CINTA.lnk"
-		REM set "icon=%parent%\AGDTiledMod\MEIGA_bn.ICO"
-		REM set "target=%parent%\Suite ZX\Realase\Test128.tap"
+:: Check Core
+:: MEIGA usa el Compilador de MPAGD 10.7 es necesario isntalarlo previamente
+	if not exist "..\Suite ZX\AGD\CompilerZX.exe" (
+		:: Load Automático
+			python encuentra_CompilerZX.py
+		:: Instala Core
+			call Compiler
+			xcopy "!compiler_exe!" "..\Suite ZX\AGD\" /Y
+	)
 
-	REM call :CrearLink
-
+:: Actualizar siempre Suite ZX y UserRoutines en cualquier version
+	if exist "Updates\Suite ZX" xcopy "Updates\Suite ZX" "..\Suite ZX" /E /I /Y >nul
+	if exist "Updates\UserRoutines" xcopy "Updates\UserRoutines" "..\UserRoutines" /E /I /Y >nul
+	
 :Terminando
 	echo.
 	echo Instalacion en %parent% completa.
 	echo Prueba ahora a ejecutar la nueva version
-	echo Editor Recomendado NOTEPAD++ para editar tus scripts
-	echo Disponible en https://notepad-plus-plus.org/
-	REM pause
+	pause
 	GOTO:EOF
 	EXIT
 

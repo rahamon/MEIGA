@@ -5,24 +5,26 @@
 
 LASTIX	equ (NUMSPR -1 ) * TABSIZ
 
-vsync3f push hl
-        ;call vsync	; frena el tiempo
-		ld hl,clock
-vsync30 ld a,(23672)
-		;rra
-		;rra			; acelera el tiempo, Usar con cautela
-        cp (hl)
-        jr z,vsync30
-        ld (hl),a
-        pop hl
-        ret
+vsync3f
+vsync2ticks
+    ld hl,clock
+v2_wait:
+    halt                ; Sincroniza con el inicio exacto del VBlank (50Hz)
+    ld a,(23672)
+    sub (hl)            ; Ticks transcurridos desde el último frame
+    cp 1                ; 2 ticks = 25 FPS exactos (pon 3 para ~16.6 FPS si va muy cargado)
+    jr c,v2_wait
+    ld a,(23672)
+    ld (hl),a
+    ret
+
 		
 MASKAGDopt	defb MASKAGD
 
 ;---------------------------------------------------------------------------
 ; Bucle entero para mloop
 ;---------------------------------------------------------------------------
-SHOW_Sprites
+SHOW_Sprites0_estable
 		ld ix,sprtab
 		call PRINT_Sprites_NC			; borra y pinta sprites que no colisionan.
 		push ix
@@ -31,14 +33,48 @@ SHOW_Sprites
 		pop ix
 		call PRINT_Sprites_C			; pinta sprites que colisionan
 		ret
-		
+
 SHOW_Sprites2
+    ; 1. PRIMERO borrar y pintar los que colisionan (aprovechan el inicio exacto del VBlank)
+    ld ix,sprtab
+    call RESTAURA_Fondo_C       ; Borra sprites que colisionan
+    ld ix,(CSprite)             ; CSprite ya quedó apuntando al primer sprite que colisiona!
+    call PRINT_Sprites_C        ; Pinta sprites que colisionan
+
+    ; 2. DESPUÉS los que NO colisionan (se borran y pintan uno a uno, sin hueco entre medias)
+    ld ix,sprtab
+    call PRINT_Sprites_NC
+    ret
+	
+SHOW_Sprites
+		xor a
+		ld (DidSync),a          ; Todavía no hemos sincronizado en este frame
+
 		ld ix,sprtab
-		call RESTAURA_Fondo_C			; borra sprites que clisionan
+		call PRINT_Sprites_NC			; Pinta los que NO colisionan (salta borrado si echo=1)
+
+	IF SCROLL = 1
+		ld a,(echo)
+		and a
+		jr nz,show_sp_skip_res			; Si hubo scroll, no restaurar fondo de los que colisionan
+	ENDIF
+
+		push ix
 		ld ix,sprtab
-		call PRINT_Sprites_NC			; borra y pinta sprites que no colisionan.
-		call PRINT_Sprites_C			; pinte sprites que colisionan
+		call RESTAURA_Fondo_C			; Borra sprites que colisionan (solo si echo=0)
+		pop ix
+
+show_sp_skip_res
+		call PRINT_Sprites_C			; Pinta sprites que colisionan (IX ya apunta a NCol gracias a PRINT_Sprites_NC)
+		
+		; Si en este frame NO se movió ningún sprite (DidSync == 0),
+		; esperamos aquí para mantener los 25 FPS constantes
+		ld a,(DidSync)
+		and a
+		call z,SyncOnce
 		ret
+		
+DidSync defb 0
 		
 ;---------------------------------------------------------------------------
 ; Restaura Fondo en Colisiones: Recupera fondos desde delante hacia detras 
@@ -55,12 +91,13 @@ resra0	ld a,(NCol)
 		
 		cp b
 		jr z,resrb9			; hasta NCol
+		;ret z                   ; Si B == NCol, no quedan más sprites colisionando -> salir sin hacer HALT
 		
 		push bc             ; store loop counter for now.
-
         ld a,(ix+0)         ; get sprite type.
         inc a               ; is it enabled?
         jr nz,resra1        ; yes, habilitado
+		
 resra5  ;ld a,(ix+5)         
         ;inc a
         ;jp nz,resra7        ; estaba des-habilitado ahora está habilitado, APARECE
@@ -72,14 +109,17 @@ resra2 ld de,-TABSIZ        ; distance to next odd/even entry.
        djnz resra0          ; repeat for remaining sprites.
        ret
 
-resra1 call RESTAURA_Fondo		;***
+resra1
+		call SyncOnce
+		call RESTAURA_Fondo		;***
 		;ld a,(ix+5)         ; type of new sprite.
        ;inc a               ; is this enabled?
        ;jr z,resra2         ; DESAPARECE, estaba habilitado ahora está des-habilitado
 resra7 ;call RESTAURA_Fondo	; APARECE o SE MUEVE, delete old sprite, nada mas.
        jp resra2
 
-resrb9	ld de,TABSIZ        ; restaura current sprite (IX(NCol+1)=IX(3))
+resrb9
+		ld de,TABSIZ        ; restaura current sprite (IX(NCol+1)=IX(3))
         add ix,de
 		push ix
 		pop hl
@@ -155,7 +195,7 @@ prisnc0 push bc				; guarda el contador
         jr nz,prisnc1		; si estaba habilitado
 prisnc5 ld a,(ix+5)			; tipo nuevo
         inc a
-        jr nz,prisnc3		; APARECE, está habilitado anteriormente estaba des-habilitado
+        jp nz,prisnc3		; APARECE, está habilitado anteriormente estaba des-habilitado
 		; VACIO
 prisnc2 
 		push ix
@@ -184,10 +224,24 @@ prisnc8 djnz prisnc0
 prisnc1	ld a,(ix+5)				; type of new sprite.
 		inc a					; Nuevo activo?
 		jr nz,prisnc4			; SI, antes tambien asi que se MUEVE
+
+	IF SCROLL = 1
+		ld a,(echo)
+		and a
+		jp nz,prisnc2			; Si hubo scroll y el sprite desapareció, no restaurar fondo viejo
+	ENDIF
+
 prisnc6	CALL RESTAURA_Fondo		; REMOVE: antes habilitado pero ahora des-habilitado
 		jp prisnc2
 
-prisnc4	ld a,(ix+4)         ; old y.
+prisnc4
+	IF SCROLL = 1
+		ld a,(echo)
+		and a
+		jp nz,prisnc3			; Si hubo scroll, salta borrado y comprobación de movimiento -> PINTA DIRECTO
+	ENDIF
+		
+		ld a,(ix+4)         ; old y.
 		cp (ix+9)           ; compare with new value.
 		jr nz,prisnc7         ; they differ, need to redraw.
 		;call vsync3f
@@ -204,7 +258,33 @@ prisnc4	ld a,(ix+4)         ; old y.
 		jp z,prisnc9          ; everything is the same, don't redraw.
 		
 
-prisnc7 
+prisnc7
+		call SyncOnce           ; <--- Sincroniza con VBlank justo antes de borrar el sprite
+		CALL RESTAURA_Fondo     ; MEIGA 10
+		call PRINT_Sprite       ; MEIGA 10
+		jp prisnc2
+
+SyncOnce:
+		ld a,(DidSync)
+		and a
+		ret nz                  ; Si ya sincronizamos en este frame, salir al instante
+		inc a
+		ld (DidSync),a          ; Marcar que este frame ya está sincronizado
+
+		push hl
+		ld hl,clock
+sync_wait:
+		halt                    ; Espera al inicio exacto del VBlank (50Hz)
+		ld a,(23672)
+		sub (hl)                ; ¿Cuántos ticks (20ms) han pasado desde el último frame?
+		cp 1                    ; 2 ticks = 25 FPS exactos (velocidad estándar AGD)
+		jr c,sync_wait          ; Si solo pasó 1 tick, espera al siguiente VBlank
+		ld a,(23672)
+		ld (hl),a               ; Guarda la referencia de tiempo actual
+		pop hl
+		ret
+
+		
 		CALL RESTAURA_Fondo		; MEIGA 10
 		call PRINT_Sprite		; MEIGA 10
 	; MEIGA 12: si Y < salta para sincronizar con TV, SOLO PARA PACO TIME ATTACK
@@ -215,6 +295,7 @@ prisnc7
 		jr c,prisnc9
 		;call vsync3f
 		jp prisnc2				; MEIGA 10	
+		
 prisnc9 ld a,(ix+5)				; MEIGA 12 si es tipo 9 o menos sincroniza
 	; hasta Ncol/z_counter sprites
 		;ld hl,NCol
@@ -691,3 +772,4 @@ next	ld hl,(ckptr)   ; <-- SIEMPRE volver a base antes de avanzar
         jr nz,loop
         or a
         ret
+
