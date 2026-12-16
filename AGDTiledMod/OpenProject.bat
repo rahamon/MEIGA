@@ -11,6 +11,13 @@
 		rem set "version_meiga=8"
 		call AGDTiledMod\VersionMeiga
 		echo MEIGA version %version_meiga% 2026
+
+	:: Check Updates para AGD
+		call UpdateAGD %version_meiga%
+		if %instalando% == 1 (
+			echo ejecutando Instalador
+			exit
+			)
 		
 	:: Load Script form
 		if exist AGDTiledMod\seleccionar_archivo.py copy AGDTiledMod\seleccionar_archivo.py seleccionar_archivo.py >nul
@@ -25,13 +32,6 @@
 		call seleccion
 		
 		if "%project_name%" == "" exit
-
-	:: Check Updates para AGD
-		call UpdateAGD %version_meiga%
-		if %instalando% == 1 (
-			echo ejecutando Instalador
-			exit
-			)
 		
 	:: Chequea Updates para el Poryecto
 		call UpdateProject
