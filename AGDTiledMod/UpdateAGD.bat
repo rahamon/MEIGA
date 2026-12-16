@@ -38,9 +38,8 @@
 
 					:: Evitar pisar el UpdateAGD.bat que se esta ejecutando en la raiz
 					echo \MEIGA-main\UpdateAGD.bat> "%TEMP%\excluir_meiga.txt"
-					xcopy "%TEMP%\meiga_extract\%GITHUB_REPO%-%BRANCH%\*" "%cd%\" /E /I /Y /EXCLUDE:%TEMP%\excluir_meiga.txt >nul
+					xcopy "%TEMP%\meiga_extract\%GITHUB_REPO%-%BRANCH%\*" "%cd%\" /E /I /Y /R /H /EXCLUDE:%TEMP%\excluir_meiga.txt >nul
 					if exist "%TEMP%\excluir_meiga.txt" del "%TEMP%\excluir_meiga.txt"
-
 					echo Archivos descargados correctamente.
 				)
 			)
@@ -50,30 +49,23 @@
 	if exist "%TEMP%\VersionRemota.bat" del "%TEMP%\VersionRemota.bat"
 	if exist "%TEMP%\meiga_update.zip" del "%TEMP%\meiga_update.zip"
 	if exist "%TEMP%\meiga_extract" rmdir /S /Q "%TEMP%\meiga_extract"
-
 :: ==========================================================
 :: 2. LEER VERSION MAESTRA Y VERSION RAIZ
 :: ==========================================================
-	if exist "AGDTiledMod\VersionMeiga.bat" (
-		call "AGDTiledMod\VersionMeiga.bat"
-		set /a vm=!version_meiga!
-	) else (
-		set /a vm=%1
-	)
+	set "vm=0"
+	if exist "AGDTiledMod\VersionMeiga.bat" call "AGDTiledMod\VersionMeiga.bat"
+	set /a vm=%version_meiga%
 
-	echo Actualizando version !vm!
-	if "!vm!" == "0" exit
+	echo Actualizando version %vm%
+	if "%vm%" == "0" exit
 
-	if exist VersionMeiga.bat (
-		call VersionMeiga
-		set /a lv=!version_meiga!
-	) else (
-		set /a lv=0
-	)
+	set "lv=0"
+	if exist VersionMeiga.bat call VersionMeiga
+	set /a lv=%version_meiga%
 
-	if !lv! EQU !vm! (
+	if %lv% EQU %vm% (
 		set instalando=0
-		echo La version ya esta actualizada a !vm!.
+		echo La version ya esta actualizada a %vm%.
 	) else (
 		goto :ActualizaAGD
 	)
@@ -89,14 +81,13 @@
 		cd /d "%meiga_dir%"
 		xcopy "AGDTiledMod\Updates\Suite ZX" "Suite ZX" /E /I /Y >nul
 		xcopy "AGDTiledMod\Updates\UserRoutines" "UserRoutines" /E /I /Y >nul
-		pause
 		if errorlevel 1 exit /b 1
 	)
 		
 	echo Necesaria Instalacion de MEIGA !vm!
 	set instalando=1
 	cd AGDTiledMod
-	start "MEIGA INSTALADOR" cmd /c Install.bat
+	start "MEIGA INSTALADOR" cmd /k Install.bat
 	cd /d "%meiga_dir%"
 		
 	GOTO:EOF
