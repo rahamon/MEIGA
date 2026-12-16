@@ -87,7 +87,7 @@
 	echo Necesaria Instalacion de MEIGA !vm!
 	set instalando=1
 	cd AGDTiledMod
-	start "MEIGA INSTALADOR" cmd /k Install.bat
+	start "MEIGA INSTALADOR" cmd /c Install.bat
 	cd /d "%meiga_dir%"
 		
 	GOTO:EOF

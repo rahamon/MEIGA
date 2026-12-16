@@ -142,8 +142,8 @@ setlocal enabledelayedexpansion
 	echo Instalacion en %parent% completa.
 	echo Prueba ahora a ejecutar la nueva version
 	pause
-	GOTO:EOF
 	EXIT
+	GOTO:EOF
 
 :CrearLink
 	:: Crear acceso directo usando PowerShell
