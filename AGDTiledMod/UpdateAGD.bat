@@ -8,8 +8,8 @@
 	set "GITHUB_REPO=MEIGA"
 	set "BRANCH=main"
 
-	set "URL_VERSION=https://githubusercontent.com"
-	set "URL_ZIP=https://github.com"
+	set "URL_VERSION=https://raw.githubusercontent.com/rahamon/MEIGA/refs/heads/main/AGDTiledMod/VersionMeiga.bat"
+	set "URL_ZIP=https://github.com/rahamon/MEIGA/archive/refs/heads/main.zip"
 
 	if exist "AGDTiledMod\VersionMeiga.bat" (
 		call "AGDTiledMod\VersionMeiga.bat"
