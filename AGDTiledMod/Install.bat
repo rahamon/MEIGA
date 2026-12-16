@@ -12,17 +12,28 @@ setlocal enabledelayedexpansion
 		echo	INSTALACION MEIGA %version_meiga%
 		echo.
 
-	:: Verificar si Tiled disponible
+	:: Verificar si Tiled disponible (en PATH o en rutas estandar de Windows)
 		where tiled.exe >nul 2>nul
 		if %errorlevel% neq 0 (
-			echo Tiled no instalado o no en el PATH. Abortando...
-			exit /b 1
+			if exist "%ProgramFiles%\Tiled\tiled.exe" (
+				set "PATH=%PATH%;%ProgramFiles%\Tiled"
+			) else if exist "%ProgramFiles(x86)%\Tiled\tiled.exe" (
+				set "PATH=%PATH%;%ProgramFiles(x86)%\Tiled"
+			) else if exist "%LocalAppData%\Programs\Tiled\tiled.exe" (
+				set "PATH=%PATH%;%LocalAppData%\Programs\Tiled"
+			) else (
+				echo Tiled no instalado o no encontrado. Abortando...
+				pause
+				exit /b 1
+			)
 		)
+
 
 	:: Verificar si Python disponible
 		where python >nul 2>nul
 		if %errorlevel% neq 0 (
 			echo Python no instalado o no en el PATH. Abortando...
+			pause
 			exit /b 1
 		)
 
