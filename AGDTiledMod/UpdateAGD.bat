@@ -35,7 +35,7 @@
 					if exist "%TEMP%\meiga_extract" rmdir /S /Q "%TEMP%\meiga_extract"
 					mkdir "%TEMP%\meiga_extract"
 					tar -xf "%TEMP%\meiga_update.zip" -C "%TEMP%\meiga_extract"
-
+		
 					:: Evitar pisar el UpdateAGD.bat que se esta ejecutando en la raiz
 					echo \MEIGA-main\UpdateAGD.bat> "%TEMP%\excluir_meiga.txt"
 					xcopy "%TEMP%\meiga_extract\%GITHUB_REPO%-%BRANCH%\*" "%cd%\" /E /I /Y /R /H /EXCLUDE:%TEMP%\excluir_meiga.txt >nul
