@@ -1,0 +1,7 @@
+* text=auto eol=crlf
+*.bat -text
+
+# Excluir archivos de gesti?n en las descargas de los usuarios
+.gitignore export-ignore
+.gitattributes export-ignore
+**/.gitignore export-ignore
